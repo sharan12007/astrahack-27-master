@@ -14,6 +14,7 @@ const config = require('./config');
 const auth = require('./auth');
 const round = require('./round');
 const subs = require('./submissions');
+const db = require('./db');
 const { HttpError } = require('./errors');
 
 const app = express();
@@ -71,14 +72,17 @@ app.get('/api/config', (req, res) => {
 app.get('/api/round', wrap(async (req, res) => {
   const { open, close, reveal } = round.times();
   const now = Date.now();
-  const shown = round.revealed(now);
+  const cur = await round.current(now);
+  // Statements: from the reveal time, or while an organiser has unlocked submissions.
+  const shown = round.revealed(now) || cur.mode === 'open';
   const list = shown ? await round.statements() : [];
   res.json({
     now: new Date(now).toISOString(),
     open_at: open.toISOString(),
     close_at: close.toISOString(),
     reveal_at: reveal.toISOString(),
-    status: round.status(now),
+    status: cur.status,
+    mode: cur.mode,
     statements_shown: shown,
     statements: list.map(s => ({ id: s.id, title: s.title, theme: s.theme, description: s.description, sponsor: s.sponsor, sample: !!s.sample }))
   });
@@ -121,6 +125,16 @@ app.post('/api/admin/sync', wrap(async (req, res) => {
     console.error('[admin] sheet update failed:', err.message);
     throw new HttpError(502, 'could not update the sheet: ' + err.message);
   }
+}));
+
+// Organiser switch: auto (clock) | open (test now) | locked
+app.post('/api/admin/mode', wrap(async (req, res) => {
+  const user = await auth.requireAdmin(req);
+  const mode = String((req.body && req.body.mode) || '');
+  if (!round.MODES.includes(mode)) throw new HttpError(400, 'mode: auto, open or locked');
+  await db.setState('submit_mode', mode);
+  console.log('[admin] submissions switch', { mode, by: user.email });
+  res.json({ ok: true, mode });
 }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));

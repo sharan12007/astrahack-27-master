@@ -43,4 +43,11 @@ Tabs:
 
 ## Organiser console
 
-Sign in with an admin email: the page shows counts and an **UPDATE SHEET NOW** button (writes every Hackathon Pass team to the sheet).
+Sign in with an admin email (`ADMIN_EMAILS`): the page shows counts and:
+
+- **UPDATE SHEET NOW**: writes every Hackathon Pass team to the sheet.
+- **UNLOCK SUBMIT**: opens the form and the statements now, for testing.
+- **LOCK SUBMIT**: closes the form now.
+- **BACK TO TIMER**: follows the clock again (3 Jan, 9:00 AM to 9:00 PM). **Press this before the event.**
+
+The final 9 PM sheet update only runs on the timer, so tests never use it up.

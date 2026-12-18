@@ -18,13 +18,20 @@ async function tick() {
   running = true;
   try {
     await subs.syncPending();
-    if (round.status() === 'closed' && !(await db.getState('final_sync_at'))) {
+    // The FINAL update belongs to the real close time only (switch on "auto"),
+    // so tests with UNLOCK / LOCK before the event never use it up.
+    const close = round.times().close;
+    const done = async () => {
+      const at = await db.getState('final_sync_at');
+      return !!at && new Date(at) >= close;
+    };
+    if ((await round.mode()) === 'auto' && round.timerStatus() === 'closed' && !(await done())) {
       const c = await db.getPool().connect();
       try {
         const got = (await c.query('select pg_try_advisory_lock($1) as ok', [LOCK_ID])).rows[0].ok;
         if (got) {
           try {
-            if (!(await db.getState('final_sync_at'))) {
+            if (!(await done())) {
               const n = await subs.syncAll();
               await db.setState('final_sync_at', new Date().toISOString());
               console.log(`[jobs] final sheet update done: ${n} teams`);

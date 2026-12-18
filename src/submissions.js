@@ -145,28 +145,32 @@ async function save(user, body) {
   const mine = await myTeamIds(user);
   if (!mine.includes(teamId)) throw new HttpError(403, 'this team has no Hackathon Pass, or you are not in it');
 
-  const st = round.status();
+  const st = (await round.current()).status;
   if (st === 'before') throw new HttpError(409, 'submissions open at 9:00 AM on 3 January');
-  if (st === 'closed') throw new HttpError(409, 'submissions are closed (frozen at 9:00 PM)');
+  if (st === 'closed') throw new HttpError(409, 'submissions are closed right now');
 
   const f = checkForm(body, await round.statements());
   const { open, close } = round.times();
 
-  // The time check runs again inside the database, so nothing can slip in after the close.
+  // The check runs again inside the database (organiser switch, then the clock),
+  // so nothing can slip in after the close or after a LOCK.
+  const OPEN_NOW = `(case coalesce((select value from hackathon_state where key = 'submit_mode'), 'auto')
+                       when 'open' then true when 'locked' then false
+                       else now() >= $9::timestamptz and now() < $10::timestamptz end)`;
   const { rows } = await db.query(
     `insert into hackathon_submissions as h
        (team_id, statement_id, statement_title, project_title, live_url, repo_url, ppt_url, submitted_by)
      select $1, $2, $3, $4, $5, $6, $7, $8
-      where now() >= $9::timestamptz and now() < $10::timestamptz
+      where ${OPEN_NOW}
      on conflict (team_id) do update set
        statement_id = excluded.statement_id, statement_title = excluded.statement_title,
        project_title = excluded.project_title, live_url = excluded.live_url, repo_url = excluded.repo_url,
        ppt_url = excluded.ppt_url, submitted_by = excluded.submitted_by,
        updated_at = now(), edits = h.edits + 1
-      where now() >= $9::timestamptz and now() < $10::timestamptz
+      where ${OPEN_NOW}
      returning *`,
     [teamId, f.st.id, f.st.title, f.project, f.live, f.repo, f.ppt, user.email, open.toISOString(), close.toISOString()]);
-  if (!rows[0]) throw new HttpError(409, 'submissions are closed (frozen at 9:00 PM)');
+  if (!rows[0]) throw new HttpError(409, 'submissions are closed right now');
   console.log('[submit] saved', { team_id: teamId, edits: rows[0].edits });
 
   // Copy to the sheet now; if the sheet is slow or down, the background loop retries.
@@ -225,7 +229,7 @@ async function syncTeams(ids) {
   if (!sheet.configured()) throw new Error('sheet not configured (SHEET_WEBHOOK_URL, SHEET_SECRET)');
   const startedAt = new Date((await db.query('select now() as n')).rows[0].n);
   const teams = await loadTeams(ids);
-  const closed = round.status() === 'closed';
+  const closed = (await round.current()).status === 'closed';
   const rows = ids.filter(id => teams[id]).map(id => sheetRow(teams[id], closed));
   for (let i = 0; i < rows.length; i += 50) await sheet.upsert(rows.slice(i, i + 50));
   await db.query(
@@ -261,6 +265,7 @@ async function summary() {
       'select count(*)::int as n from hackathon_submissions where sheet_synced_at is null or sheet_synced_at < updated_at'),
     sheet_configured: sheet.configured(),
     final_sheet_update: await db.getState('final_sync_at'),
+    submit_mode: await round.mode(),
     last_sheet_error: await db.getState('last_sheet_error')
   };
 }
