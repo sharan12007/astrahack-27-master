@@ -9,10 +9,12 @@ const jobs = require('./jobs');
 const missing = ['DATABASE_URL', 'SHEET_WEBHOOK_URL', 'SHEET_SECRET'].filter(n => !process.env[n] || !String(process.env[n]).trim());
 if (missing.length) console.warn(`[startup] missing environment variables: ${missing.join(', ')}`);
 
-const { open, close, reveal } = round.times();
-console.log(`[startup] round 1 opens ${open.toISOString()}, closes ${close.toISOString()}, statements shown from ${reveal.toISOString()}`);
-
-if (config.databaseUrl()) db.ensureSchema().catch(() => { /* logged; retried on the next request */ });
+if (config.databaseUrl()) {
+  db.ensureSchema()
+    .then(() => round.current())
+    .then(c => console.log(`[startup] round 1: ${c.open.toISOString()} to ${c.close.toISOString()}, switch ${c.submit_mode}, statements ${c.statements_mode}`))
+    .catch(() => { /* logged; retried on the next request */ });
+}
 if (sheet.configured()) {
   sheet.ping().then(() => console.log('[startup] Google Sheet: connected'),
     err => console.error('[startup] Google Sheet:', err.message));

@@ -70,7 +70,7 @@
 
   /* ---------------- round + countdown ---------------- */
   function roundKey(r) {
-    return [r.status, r.statements_shown, r.open_at, r.close_at,
+    return [r.status, r.mode, r.statements_shown, r.open_at, r.close_at,
       r.statements.map(function (x) { return x.id + '|' + x.title + '|' + x.description; }).join('~')].join('#');
   }
 
@@ -79,7 +79,10 @@
     var f = $('subForm'), t = team();
     if (!f || !t) return;
     var v = function (id) { var el = $('f_' + id); return el ? el.value : ''; };
-    S.drafts[t.id] = { statement_id: v('statement_id'), project_title: v('project_title'), live_url: v('live_url'), repo_url: v('repo_url'), ppt_url: v('ppt_url') };
+    var typed = { statement_id: v('statement_id'), project_title: v('project_title'), live_url: v('live_url'), repo_url: v('repo_url'), ppt_url: v('ppt_url') };
+    var was = t.submission || {};
+    var changed = Object.keys(typed).some(function (k) { return String(typed[k] || '') !== String(was[k] || ''); });
+    if (changed) S.drafts[t.id] = typed; // only real typing is kept; otherwise show the newest save
   }
 
   function loadRound() {
@@ -110,11 +113,21 @@
     var r = S.round;
     if (!r) return;
     var now = Date.now() + S.offset;
-    var st = localStatus(now);
+    var manual = r.mode === 'open' || r.mode === 'locked';
+    var st = manual ? r.status : localStatus(now);
     var open = new Date(r.open_at).getTime(), close = new Date(r.close_at).getTime();
-    var revealAt = new Date(r.reveal_at).getTime();
     var clock = document.querySelector('.clock');
-    if (st !== S.status || (!r.statements_shown && now >= revealAt)) {
+    if (manual) {
+      // The organisers opened or locked submissions by hand (admin page).
+      ['dD', 'dH', 'dM', 'dS'].forEach(function (id) { $(id).textContent = '--'; });
+      clock.classList.toggle('closed', st === 'closed');
+      $('clkLabel').textContent = st === 'open' ? 'SUBMISSIONS OPEN' : 'SUBMISSIONS LOCKED';
+      $('clkTag').textContent = st === 'open' ? 'STATUS · OPEN' : 'STATUS · LOCKED';
+      $('railFill').style.width = st === 'open' ? '50%' : '100%';
+      $('railShip').style.left = st === 'open' ? '50%' : '100%';
+      return;
+    }
+    if (st !== S.status) {
       // The round moved on: ask the server again (it decides what to show).
       S.status = st;
       loadRound().then(function () { if (S.session) loadMe(); }).catch(function () {});
@@ -139,11 +152,12 @@
     var r = S.round;
     var grid = $('stGrid');
     if (!r.statements_shown) {
-      $('stNote').textContent = 'The problem statements unlock at ' + fmtTime(r.reveal_at) + ' IST on ' +
-        fmtDay(r.reveal_at) + '. This page shows them by itself; no need to refresh.';
+      $('stNote').textContent = r.statements_mode === 'hidden'
+        ? 'The problem statements are not released yet. This page shows them by itself; no need to refresh.'
+        : 'The problem statements unlock at ' + fmtTime(r.open_at) + ' IST on ' + fmtDay(r.open_at) + '. This page shows them by itself; no need to refresh.';
       var locked = '';
       for (var i = 1; i <= 4; i++) {
-        locked += '<div class="card locked" aria-label="Locked statement"><b>?</b><span>LOCKED · UNLOCKS ' + esc(fmtTime(r.reveal_at)) + '</span></div>';
+        locked += '<div class="card locked" aria-label="Locked statement"><b>?</b><span>LOCKED</span></div>';
       }
       grid.innerHTML = locked;
       return;
@@ -189,7 +203,7 @@
     S.session = session || null;
     renderWho();
     if (/[?&]code=/.test(location.search) && S.session) history.replaceState(null, '', location.pathname + location.hash);
-    if (!S.session) { S.me = null; S.meState = 'idle'; renderSubmit(); renderAdmin(); return; }
+    if (!S.session) { S.me = null; S.meState = 'idle'; renderSubmit(); return; }
     if (before !== S.session.user.id || S.meState === 'idle') loadMe();
   }
 
@@ -201,13 +215,24 @@
       S.meState = 'ready';
       if (!S.teamId || !me.teams.some(function (t) { return t.id === S.teamId; })) S.teamId = me.teams[0] ? me.teams[0].id : null;
       renderSubmit();
-      renderAdmin();
     }, function (err) {
       S.meState = 'error';
       S.meError = err.status === 401 ? 'Your sign-in has expired. Please sign in again.' : err.message;
       if (err.status === 401) S.sb.auth.signOut();
       renderSubmit();
     });
+  }
+
+  // Quiet check (every 60 s): redraw only if a result or a teammate's save changed.
+  function quietMe() {
+    if (!S.session || S.meState !== 'ready' || S.saving) return;
+    api('/api/me', { auth: true }).then(function (me) {
+      var key = function (m) { return JSON.stringify(m.teams.map(function (t) { return [t.id, t.result, t.submission && t.submission.updated_at, t.submission && t.submission.in_sheet]; })); };
+      if (key(me) === key(S.me)) return;
+      keepTyped();
+      S.me = me;
+      renderSubmit();
+    }, function () {});
   }
 
   /* ---------------- submission ---------------- */
@@ -314,6 +339,11 @@
     var t = team();
     var st = S.status;
     var html = teamCard(t);
+    if (t.result) {
+      html += t.result === 'qualified'
+        ? '<p class="result ok">🏆 QUALIFIED FOR THE OFFLINE FINAL · 9 JANUARY</p>'
+        : '<p class="result">' + (t.result === 'disqualified' ? 'DISQUALIFIED' : 'NOT QUALIFIED THIS TIME. THANK YOU FOR PLAYING!') + '</p>';
+    }
     if (st === 'before') {
       tag.textContent = 'STANDBY';
       html += '<span class="stamp ok">PASS OK</span>' +
@@ -322,10 +352,11 @@
       tag.textContent = 'UPLINK OPEN · ' + fmtTime(S.round.close_at) + ' FREEZE';
       html += form(t);
     } else {
-      tag.textContent = 'FROZEN';
-      html += '<span class="stamp">FROZEN · ' + esc(fmtTime(S.round.close_at)) + '</span>' +
+      var byHand = S.round.mode === 'locked';
+      tag.textContent = byHand ? 'LOCKED' : 'FROZEN';
+      html += '<span class="stamp">' + (byHand ? 'LOCKED' : 'FROZEN · ' + esc(fmtTime(S.round.close_at))) + '</span>' +
         (t.submission ? summary(t.submission) + '<p class="msg ok">This is your final submission. Results come from the organisers.</p>'
-                      : '<p class="msg bad">Your team did not submit before ' + esc(fmtTime(S.round.close_at)) + '.</p>');
+                      : '<p class="msg bad">' + (byHand ? 'Submissions are locked right now.' : 'Your team did not submit before ' + esc(fmtTime(S.round.close_at)) + '.') + '</p>');
     }
     box.innerHTML = html;
 
@@ -365,42 +396,6 @@
     });
   }
 
-  /* ---------------- admin ---------------- */
-  function renderAdmin() {
-    var sec = $('admin');
-    if (!S.me || !S.me.is_admin) { sec.hidden = true; return; }
-    sec.hidden = false;
-    var box = $('adminBox');
-    box.innerHTML = '<p class="msg wait">Loading…</p>';
-    api('/api/admin/summary', { auth: true }).then(function (s) {
-      box.innerHTML = '<div class="stats">' +
-        '<div><b>' + esc(s.teams_with_pass) + '</b><span>TEAMS WITH PASS</span></div>' +
-        '<div><b>' + esc(s.submitted) + '</b><span>SUBMITTED</span></div>' +
-        '<div><b>' + esc(s.waiting_for_sheet) + '</b><span>WAITING FOR SHEET</span></div></div>' +
-        (s.sheet_configured ? '' : '<p class="msg bad">The sheet is not connected: set SHEET_WEBHOOK_URL and SHEET_SECRET in Railway.</p>') +
-        (s.last_sheet_error ? '<p class="msg bad">Last sheet error: ' + esc(s.last_sheet_error) + '</p>' : '') +
-        '<p class="msg ' + (s.final_sheet_update ? 'ok' : 'wait') + '">' +
-        (s.final_sheet_update ? 'Final sheet update done: ' + esc(fmtFull(s.final_sheet_update)) : 'The final sheet update runs by itself after the freeze.') + '</p>' +
-        '<div class="actions" style="margin-top:18px"><button class="btn" id="syncBtn" type="button">▶ UPDATE SHEET NOW</button>' +
-        '<span class="note" style="margin:0">Writes every Hackathon Pass team to the sheet.</span></div>' +
-        '<p class="note" style="margin:14px 0 0">PASSES ALLOWED: ' + esc((s.passes_allowed || []).join(', ').toUpperCase()) +
-        ' · FORM OPEN ' + esc(fmtFull(S.round.open_at)) + ' TO ' + esc(fmtFull(S.round.close_at)) + '</p>';
-      $('syncBtn').onclick = function () {
-        var b = $('syncBtn');
-        b.disabled = true; b.textContent = 'UPDATING…';
-        api('/api/admin/sync', { method: 'POST', auth: true }).then(function (r) {
-          toast('SHEET UPDATED: ' + r.teams + ' TEAMS');
-          renderAdmin();
-        }, function (err) {
-          toast(err.message.toUpperCase());
-          b.disabled = false; b.textContent = '▶ UPDATE SHEET NOW';
-        });
-      };
-    }, function (err) {
-      box.innerHTML = '<p class="msg bad">' + esc(err.message) + '</p>';
-    });
-  }
-
   /* ---------------- start ---------------- */
   function start() {
     stars();
@@ -415,7 +410,8 @@
       return loadRound();
     }).then(function () {
       setInterval(tick, 1000);
-      setInterval(function () { loadRound().catch(function () {}); }, 30000); // picks up LOCK / UNLOCK
+      setInterval(function () { loadRound().catch(function () {}); }, 30000); // picks up the admin page's switches
+      setInterval(quietMe, 60000); // released results, a teammate's save
       if (!S.sb) { renderWho(); return; }
       S.sb.auth.onAuthStateChange(function (ev, session) {
         setTimeout(function () { onSession(session); }, 0); // never await supabase inside its own callback

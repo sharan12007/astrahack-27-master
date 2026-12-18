@@ -4,7 +4,6 @@
    "Authorization: Bearer <token>". We ask Supabase who that is.
    ================================================================== */
 const config = require('./config');
-const db = require('./db');
 const { HttpError } = require('./errors');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,21 +41,4 @@ async function requireUser(req) {
   return { id: String(u.id).toLowerCase(), email: String(u.email).trim().toLowerCase() };
 }
 
-// Admins: ADMIN_EMAILS, or staff role "admin" in the main database.
-async function isAdmin(user) {
-  if (config.adminEmails().includes(user.email)) return true;
-  try {
-    const { rows } = await db.query(`select 1 from staff where lower(email) = $1 and role = 'admin'`, [user.email]);
-    return rows.length > 0;
-  } catch (e) {
-    return false; // no staff table: only ADMIN_EMAILS
-  }
-}
-
-async function requireAdmin(req) {
-  const user = await requireUser(req);
-  if (!(await isAdmin(user))) throw new HttpError(403, 'admins only');
-  return user;
-}
-
-module.exports = { requireUser, isAdmin, requireAdmin, fetchWithTimeout };
+module.exports = { requireUser, fetchWithTimeout };

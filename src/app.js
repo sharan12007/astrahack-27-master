@@ -3,10 +3,10 @@
    GET  /api/health
    GET  /api/config            public sign-in settings for the page
    GET  /api/round             times, status, problem statements (after reveal)
-   GET  /api/me                signed in: my Hackathon Pass teams + submissions
+   GET  /api/me                signed in: my Hackathon Pass teams + submissions (+ released result)
    PUT  /api/submission        signed in: save (only while the round is open)
-   GET  /api/admin/summary     admin
-   POST /api/admin/sync        admin: write every team to the sheet now
+   The switches (open / lock / statements / sheet update / qualifiers) are on the
+   ADMIN page of astranova2k27.com; this site reads them from the shared database.
    ================================================================== */
 const path = require('path');
 const express = require('express');
@@ -69,24 +69,24 @@ app.get('/api/config', (req, res) => {
 });
 
 app.get('/api/round', wrap(async (req, res) => {
-  const { open, close, reveal } = round.times();
   const now = Date.now();
-  const shown = round.revealed(now);
-  const list = shown ? await round.statements() : [];
+  const cur = await round.current(now);
+  const list = cur.statements_shown ? await round.statements() : [];
   res.json({
     now: new Date(now).toISOString(),
-    open_at: open.toISOString(),
-    close_at: close.toISOString(),
-    reveal_at: reveal.toISOString(),
-    status: round.timerStatus(now),
-    statements_shown: shown,
+    open_at: cur.open.toISOString(),
+    close_at: cur.close.toISOString(),
+    status: cur.status,
+    mode: cur.submit_mode,
+    statements_mode: cur.statements_mode,
+    statements_shown: cur.statements_shown,
     statements: list.map(s => ({ id: s.id, title: s.title, theme: s.theme, description: s.description, sponsor: s.sponsor, sample: !!s.sample }))
   });
 }));
 
 app.get('/api/me', wrap(async (req, res) => {
   const user = await auth.requireUser(req);
-  res.json({ email: user.email, is_admin: await auth.isAdmin(user), teams: await subs.myView(user) });
+  res.json({ email: user.email, teams: await subs.myView(user) });
 }));
 
 // A few saves a minute per account is plenty.
@@ -104,23 +104,6 @@ app.put('/api/submission', wrap(async (req, res) => {
   const user = await auth.requireUser(req);
   limit(user.id);
   res.json({ ok: true, submission: await subs.save(user, req.body) });
-}));
-
-app.get('/api/admin/summary', wrap(async (req, res) => {
-  await auth.requireAdmin(req);
-  res.json(await subs.summary());
-}));
-
-app.post('/api/admin/sync', wrap(async (req, res) => {
-  const user = await auth.requireAdmin(req);
-  limit('admin-sync:' + user.id, 4);
-  try {
-    const n = await subs.syncAll();
-    res.json({ ok: true, teams: n });
-  } catch (err) {
-    console.error('[admin] sheet update failed:', err.message);
-    throw new HttpError(502, 'could not update the sheet: ' + err.message);
-  }
 }));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'not found' }));

@@ -13,11 +13,10 @@ const trimSlash = s => s.replace(/\/+$/, '');
 const DEFAULT_SUPABASE_URL = 'https://nasvvqpfdhkjzovettlv.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_y04IyRa4G5uK9K2YIdtqKg_b0X2knnD';
 
-// Round 1 (online) closes 3 January 2027, 9:00 PM India time.
-// OPEN NOW FOR TESTING: the form and statements are open from 18 Dec 2026.
-// Before the event, change this back to '2027-01-03T09:00:00+05:30'
-// (or set HACKATHON_OPEN_AT in Railway), so it opens at 9:00 AM on 3 Jan.
-const DEFAULT_OPEN_AT = '2026-12-18T00:00:00+05:30';
+// Round 1 (online): 3 January 2027, 9:00 AM to 9:00 PM India time.
+// The real times come from the database (event_rounds, hackathon round 1);
+// these are used only if that row is missing.
+const DEFAULT_OPEN_AT = '2027-01-03T09:00:00+05:30';
 const DEFAULT_CLOSE_AT = '2027-01-03T21:00:00+05:30';
 
 function time(name, fallback) {
@@ -47,12 +46,12 @@ module.exports = {
   // This site's own address (for the one-address redirect). Empty = no redirect.
   siteUrl: () => trimSlash(read('SITE_URL')),
 
-  adminEmails: () => read('ADMIN_EMAILS').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
-
-  // Round times. Leave unset for the real event; set them only to test before 3 Jan.
-  openAt: () => time('HACKATHON_OPEN_AT', DEFAULT_OPEN_AT),
-  closeAt: () => time('HACKATHON_CLOSE_AT', DEFAULT_CLOSE_AT),
-  // When problem statements become visible. Default: when the round opens.
+  // Round times: from the database. These Railway variables override them (leave unset).
+  openAtEnv: () => time('HACKATHON_OPEN_AT', null),
+  closeAtEnv: () => time('HACKATHON_CLOSE_AT', null),
+  defaultOpen: () => new Date(DEFAULT_OPEN_AT),
+  defaultClose: () => new Date(DEFAULT_CLOSE_AT),
+  // Optional: show problem statements from this time (the admin page can also release them).
   revealAt: () => time('HACKATHON_REVEAL_AT', null),
 
   // Which paid passes may enter. Default: only the Hackathon Pass.

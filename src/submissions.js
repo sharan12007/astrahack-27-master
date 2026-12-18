@@ -72,17 +72,37 @@ const publicSubmission = s => s && ({
   in_sheet: !!(s.sheet_synced_at && new Date(s.sheet_synced_at) >= new Date(s.updated_at))
 });
 
+// Round 1 results, only once the admin has released them (event_rounds.published_at).
+async function releasedResults(ids) {
+  if (!ids.length) return {};
+  try {
+    const { rows } = await db.query(
+      `select e.team_id, r.result
+         from entries e
+         join entry_rounds r on r.entry_id = e.id and r.round_no = 1
+         join event_rounds er on er.event_id = e.event_id and er.round_no = 1 and er.published_at is not null
+        where e.event_id = 'hackathon' and e.team_id = any($1) and r.result is not null`, [ids]);
+    const out = {};
+    rows.forEach(r => { out[r.team_id] = r.result; });
+    return out;
+  } catch (e) {
+    return {};
+  }
+}
+
 // What the signed-in player sees: only their own hackathon teams.
 async function myView(user) {
   const ids = await myTeamIds(user);
   const teams = await loadTeams(ids);
+  const results = await releasedResults(ids);
   return ids.filter(id => teams[id]).map(id => {
     const t = teams[id];
     return {
       id: t.id,
       name: t.name,
       people: t.people.map(p => ({ name: p.name, email: p.email, role: p.role })),
-      submission: publicSubmission(t.submission)
+      submission: publicSubmission(t.submission),
+      result: results[id] || null
     };
   });
 }
@@ -145,15 +165,19 @@ async function save(user, body) {
   const mine = await myTeamIds(user);
   if (!mine.includes(teamId)) throw new HttpError(403, 'this team has no Hackathon Pass, or you are not in it');
 
-  const st = round.timerStatus();
+  const cur = await round.current();
+  const st = cur.status;
   if (st === 'before') throw new HttpError(409, 'submissions open at 9:00 AM on 3 January');
   if (st === 'closed') throw new HttpError(409, 'submissions are closed right now');
 
   const f = checkForm(body, await round.statements());
-  const { open, close } = round.times();
+  const { open, close } = cur;
 
-  // The time check runs again inside the database, so nothing can slip in after the close.
-  const OPEN_NOW = `(now() >= $9::timestamptz and now() < $10::timestamptz)`;
+  // Checked again inside the database (admin switch, then the clock),
+  // so nothing slips in after the close or after LOCK NOW on the admin page.
+  const OPEN_NOW = `(case coalesce((select value from hackathon_state where key = 'submit_mode'), 'auto')
+                       when 'open' then true when 'locked' then false
+                       else now() >= $9::timestamptz and now() < $10::timestamptz end)`;
   const { rows } = await db.query(
     `insert into hackathon_submissions as h
        (team_id, statement_id, statement_title, project_title, live_url, repo_url, ppt_url, submitted_by)
@@ -226,7 +250,7 @@ async function syncTeams(ids) {
   if (!sheet.configured()) throw new Error('sheet not configured (SHEET_WEBHOOK_URL, SHEET_SECRET)');
   const startedAt = new Date((await db.query('select now() as n')).rows[0].n);
   const teams = await loadTeams(ids);
-  const closed = round.timerStatus() === 'closed';
+  const closed = (await round.current()).status === 'closed';
   const rows = ids.filter(id => teams[id]).map(id => sheetRow(teams[id], closed));
   for (let i = 0; i < rows.length; i += 50) await sheet.upsert(rows.slice(i, i + 50));
   await db.query(
@@ -249,22 +273,4 @@ async function syncAll() {
   return syncTeams(await allTeamIds());
 }
 
-/* ---------------- admin ---------------- */
-
-async function summary() {
-  const n = async (sql, p) => (await db.query(sql, p)).rows[0].n;
-  return {
-    teams_with_pass: await n(
-      `select count(*)::int as n from teams t where exists
-         (select 1 from orders o where o.team_id = t.id and o.pass_id = any($1::text[]) and o.status = 'paid')`, [config.passIds()]),
-    submitted: await n('select count(*)::int as n from hackathon_submissions'),
-    waiting_for_sheet: await n(
-      'select count(*)::int as n from hackathon_submissions where sheet_synced_at is null or sheet_synced_at < updated_at'),
-    sheet_configured: sheet.configured(),
-    final_sheet_update: await db.getState('final_sync_at'),
-    passes_allowed: config.passIds(),
-    last_sheet_error: await db.getState('last_sheet_error')
-  };
-}
-
-module.exports = { myView, save, syncTeams, syncPending, syncAll, summary, checkForm };
+module.exports = { myView, save, syncTeams, syncPending, syncAll, checkForm };

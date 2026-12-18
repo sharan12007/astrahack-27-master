@@ -22,11 +22,10 @@ New service → GitHub repo → this repo. Railway reads `railway.json` (`npm st
 | `SHEET_WEBHOOK_URL` | yes | The Apps Script web app URL (ends with `/exec`) |
 | `SHEET_SECRET` | yes | The same password you saved as `SECRET` in the Apps Script's Script Properties |
 | `SITE_URL` | after the domain works | e.g. `https://hackathon.astranova2k27.com`. Other addresses are sent there |
-| `ADMIN_EMAILS` | optional | Google emails (comma-separated) that see the organiser console. Staff with role `admin` on the main site see it too |
 | `DATABASE_SSL` | optional | `true` only if the main backend uses it |
-| `HACKATHON_OPEN_AT`, `HACKATHON_CLOSE_AT` | testing only | e.g. `2026-12-20T15:00:00+05:30`. **Delete them before the event**: the defaults are 3 Jan 2027, 9 AM and 9 PM IST |
+| `HACKATHON_OPEN_AT`, `HACKATHON_CLOSE_AT` | not needed | Override the times from the database. Use the admin page's OPEN NOW / LOCK NOW instead |
 | `HACKATHON_REVEAL_AT` | optional | Show statements earlier than the start |
-| `HACKATHON_PASS_IDS` | testing only | Passes that may enter, e.g. `hackathon,tech`. Default: `hackathon` only |
+| `HACKATHON_PASS_IDS` | not needed | Passes that may enter. Default: `hackathon` only |
 
 Never put real values in this repo.
 
@@ -42,18 +41,13 @@ Tabs:
 - **Submissions**: one row per team, found by Team ID.
 - **Problem Statements**: `ID | Title | Theme | Description | Sponsor | Show (YES/NO)`. The site reads it every minute. A row with `NO` in the last column is hidden.
 
-## Organiser console
+## Controls: the ADMIN page of astranova2k27.com
 
-Sign in with an admin email (`ADMIN_EMAILS`): the page shows counts and:
+Everything is switched from **astranova2k27.com/admin.html → HACKATHON · ROUND 1**. This site reads the switches from the shared database within about 10 seconds:
 
-- **UPDATE SHEET NOW**: writes every Hackathon Pass team to the sheet.
-- which passes may enter, and when the form is open.
+- **Submissions:** TIMER (3 Jan, 9 AM to 9 PM, from the hackathon Round 1 row in `event_rounds`) · OPEN NOW · LOCK NOW
+- **Problem statements:** WITH SUBMISSIONS · RELEASE NOW · HIDE
+- **Qualifiers:** mark them on the results page (Hackathon · Round 1), then RELEASE QUALIFIERS. Teams see QUALIFIED / NOT QUALIFIED here and on their team page.
+- **Google Sheet:** UPDATE SHEET NOW (done here within 30 seconds); the last update time and any sheet error are shown there.
 
-## Testing before the event
-
-Add in Railway, then **delete both before the event**:
-
-- `HACKATHON_OPEN_AT=2026-12-18T00:00:00+05:30`: the form and statements open now (it still closes 3 Jan, 9 PM)
-- `HACKATHON_PASS_IDS=hackathon,tech`: Tech Pass teams may submit too
-
-The final sheet update belongs to the close time, so a test never uses it up.
+After the real close (switch on TIMER) this site writes every team to the sheet once more: FROZEN (FINAL) or NOT SUBMITTED.
