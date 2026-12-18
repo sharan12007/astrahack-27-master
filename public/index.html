@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hackathon Round 1 · Astranova 2K27</title>
+  <meta name="description" content="Astranova 2K27 Hackathon Round 1 (online), 3 January 2027, 9:00 AM to 9:00 PM IST. Problem statements and team submissions.">
+  <meta name="theme-color" content="#04070a">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Chakra+Petch:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/style.css?v=1">
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="brand" id="brandLink" href="https://astranova2k27.com">ASTRA<em>NOVA</em> <span>HACKATHON</span></a>
+    <nav>
+      <a href="#statements">STATEMENTS</a>
+      <a href="#submit">SUBMIT</a>
+      <a id="mainLink" href="https://astranova2k27.com">◀ MAIN SITE</a>
+    </nav>
+    <div class="who" id="who"></div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kicker">// HACKATHON · ROUND 1 · ONLINE</p>
+      <h1>Build it in <em>12 hours</em></h1>
+      <p class="lead">3 January 2027 · 9:00 AM to 9:00 PM IST. Pick a problem statement, build a working prototype, and submit your live link, GitHub repo and PPT before the clock hits zero. The top 10 teams play the offline final on campus on 9 January.</p>
+    </section>
+
+    <section class="clock box" aria-live="polite">
+      <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span id="clkTag">ROUND 1 · LOADING</span></div>
+      <p class="clk-label" id="clkLabel">CONNECTING…</p>
+      <div class="digits" id="digits" role="timer" aria-label="Countdown">
+        <div><b id="dD">00</b><span>DAYS</span></div>
+        <div><b id="dH">00</b><span>HRS</span></div>
+        <div><b id="dM">00</b><span>MIN</span></div>
+        <div><b id="dS">00</b><span>SEC</span></div>
+      </div>
+      <div class="track" aria-hidden="true">
+        <div class="ends"><span id="tOpen">9:00 AM · START</span><span id="tClose">9:00 PM · FREEZE</span></div>
+        <div class="rail"><i id="railFill"></i><em id="railShip"></em></div>
+      </div>
+    </section>
+
+    <section id="statements" class="block">
+      <p class="kicker">// MISSION BRIEFS</p>
+      <h2>Problem <em>statements</em></h2>
+      <p class="note" id="stNote">Loading…</p>
+      <div class="cards" id="stGrid"></div>
+    </section>
+
+    <section id="submit" class="block">
+      <p class="kicker">// UPLOAD TERMINAL</p>
+      <h2>Team <em>submission</em></h2>
+      <div class="grid">
+        <div class="box panel">
+          <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span id="panelTag">TERMINAL</span></div>
+          <div id="submitBox"><p class="note">Loading…</p></div>
+        </div>
+        <aside class="side">
+          <div class="box mini">
+            <b>WHAT TO SUBMIT</b>
+            <ul>
+              <li>Your problem statement and project title.</li>
+              <li><strong>Live link</strong>: where the judges can open your working prototype.</li>
+              <li><strong>GitHub repo</strong>: public, or add the organisers as collaborators.</li>
+              <li><strong>PPT</strong>: a Google Drive or Google Slides link. Set sharing to <strong>Anyone with the link</strong>.</li>
+            </ul>
+          </div>
+          <div class="box mini">
+            <b>RULES OF THE ROUND</b>
+            <ul>
+              <li>Only teams with the Hackathon Pass can submit.</li>
+              <li>Any member of the team may submit. You can edit until 9:00 PM; the last saved version counts.</li>
+              <li>At 9:00 PM the form freezes. No changes after that.</li>
+              <li>The top 10 teams go to the offline final on 9 January.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="admin" class="block" hidden>
+      <p class="kicker">// ORGANISER CONSOLE</p>
+      <h2>Sheet <em>status</em></h2>
+      <div class="box" id="adminBox"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>© 2027 ASTRA<em>NOVA</em> · COIMBATORE INSTITUTE OF TECHNOLOGY</span>
+    <a id="footMain" href="https://astranova2k27.com">astranova2k27.com</a>
+  </footer>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="/vendor/supabase-2.120.0.js"></script>
+  <script src="/app.js?v=1"></script>
+</body>
+</html>

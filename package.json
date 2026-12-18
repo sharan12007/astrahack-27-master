@@ -1,0 +1,17 @@
+{
+  "name": "astranova-hackathon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AstraNova 2K27 Hackathon Round 1: problem statements, countdown and online submissions (only teams with the Hackathon Pass), copied to a Google Sheet.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
