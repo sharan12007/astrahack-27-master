@@ -13,8 +13,11 @@ const trimSlash = s => s.replace(/\/+$/, '');
 const DEFAULT_SUPABASE_URL = 'https://nasvvqpfdhkjzovettlv.supabase.co';
 const DEFAULT_SUPABASE_KEY = 'sb_publishable_y04IyRa4G5uK9K2YIdtqKg_b0X2knnD';
 
-// Round 1 (online): 3 January 2027, 9:00 AM to 9:00 PM India time.
-const DEFAULT_OPEN_AT = '2027-01-03T09:00:00+05:30';
+// Round 1 (online) closes 3 January 2027, 9:00 PM India time.
+// OPEN NOW FOR TESTING: the form and statements are open from 18 Dec 2026.
+// Before the event, change this back to '2027-01-03T09:00:00+05:30'
+// (or set HACKATHON_OPEN_AT in Railway), so it opens at 9:00 AM on 3 Jan.
+const DEFAULT_OPEN_AT = '2026-12-18T00:00:00+05:30';
 const DEFAULT_CLOSE_AT = '2027-01-03T21:00:00+05:30';
 
 function time(name, fallback) {
