@@ -113,36 +113,31 @@
     var r = S.round;
     if (!r) return;
     var now = Date.now() + S.offset;
-    var manual = r.mode === 'open' || r.mode === 'locked';
-    var st = manual ? r.status : localStatus(now);
+    var timer = localStatus(now);                        // by the clock alone
+    var manual = r.mode === 'open' || r.mode === 'locked'; // admin page switch
+    var st = manual ? r.status : timer;                  // what submissions really are now
     var open = new Date(r.open_at).getTime(), close = new Date(r.close_at).getTime();
-    var clock = document.querySelector('.clock');
-    if (manual) {
-      // The organisers opened or locked submissions by hand (admin page).
-      ['dD', 'dH', 'dM', 'dS'].forEach(function (id) { $(id).textContent = '--'; });
-      clock.classList.toggle('closed', st === 'closed');
-      $('clkLabel').textContent = st === 'open' ? 'SUBMISSIONS OPEN' : 'SUBMISSIONS LOCKED';
-      $('clkTag').textContent = st === 'open' ? 'STATUS · OPEN' : 'STATUS · LOCKED';
-      $('railFill').style.width = st === 'open' ? '50%' : '100%';
-      $('railShip').style.left = st === 'open' ? '50%' : '100%';
-      return;
-    }
-    if (st !== S.status) {
+    if (!manual && st !== S.status) {
       // The round moved on: ask the server again (it decides what to show).
       S.status = st;
       loadRound().then(function () { if (S.session) loadMe(); }).catch(function () {});
       return;
     }
-    var target = st === 'before' ? open : st === 'open' ? close : now;
+    // The clock always counts down to the real round times (start, then the 9 PM freeze),
+    // even while the admin page has opened or locked submissions by hand.
+    var target = timer === 'before' ? open : timer === 'open' ? close : now;
     var left = Math.max(0, Math.floor((target - now) / 1000));
     $('dD').textContent = pad(Math.floor(left / 86400));
     $('dH').textContent = pad(Math.floor(left % 86400 / 3600));
     $('dM').textContent = pad(Math.floor(left % 3600 / 60));
     $('dS').textContent = pad(left % 60);
+    var clock = document.querySelector('.clock');
     clock.classList.toggle('closed', st === 'closed');
-    $('clkLabel').textContent = st === 'before' ? 'ROUND 1 STARTS IN' : st === 'open' ? 'SUBMISSIONS CLOSE IN' : 'SUBMISSIONS ARE FROZEN';
-    $('clkTag').textContent = st === 'before' ? 'STATUS · WAITING FOR LAUNCH' : st === 'open' ? 'STATUS · LIVE' : 'STATUS · FROZEN';
-    var p = st === 'before' ? 0 : st === 'closed' ? 1 : (now - open) / (close - open);
+    $('clkLabel').textContent = timer === 'before' ? 'ROUND 1 STARTS IN' : timer === 'open' ? 'SUBMISSIONS CLOSE IN' : 'SUBMISSIONS ARE FROZEN';
+    $('clkTag').textContent = manual
+      ? (st === 'open' ? 'STATUS · OPEN (EARLY)' : 'STATUS · LOCKED')
+      : (timer === 'before' ? 'STATUS · WAITING FOR LAUNCH' : timer === 'open' ? 'STATUS · LIVE' : 'STATUS · FROZEN');
+    var p = timer === 'before' ? 0 : timer === 'closed' ? 1 : (now - open) / (close - open);
     $('railFill').style.width = (p * 100).toFixed(2) + '%';
     $('railShip').style.left = (p * 100).toFixed(2) + '%';
   }
