@@ -33,22 +33,6 @@ function timerStatus(now = Date.now()) {
   return 'closed';
 }
 
-/* Organiser switch (admin console), kept in hackathon_state 'submit_mode':
-     auto    follow the clock (default, use this for the real event)
-     open    submissions open now, statements shown (for testing)
-     locked  submissions closed now */
-const MODES = ['auto', 'open', 'locked'];
-async function mode() {
-  const v = await db.getState('submit_mode').catch(() => null);
-  return MODES.includes(v) ? v : 'auto';
-}
-
-// What counts right now, with the organiser switch: { mode, status }
-async function current(now = Date.now()) {
-  const m = await mode();
-  const status = m === 'open' ? 'open' : m === 'locked' ? 'closed' : timerStatus(now);
-  return { mode: m, status };
-}
 
 const clean = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -85,4 +69,4 @@ async function statements() {
 
 const revealed = (now = Date.now()) => now >= times().reveal.getTime();
 
-module.exports = { times, timerStatus, current, mode, MODES, statements, revealed, SAMPLES };
+module.exports = { times, timerStatus, statements, revealed, SAMPLES };

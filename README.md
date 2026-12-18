@@ -26,6 +26,7 @@ New service → GitHub repo → this repo. Railway reads `railway.json` (`npm st
 | `DATABASE_SSL` | optional | `true` only if the main backend uses it |
 | `HACKATHON_OPEN_AT`, `HACKATHON_CLOSE_AT` | testing only | e.g. `2026-12-20T15:00:00+05:30`. **Delete them before the event**: the defaults are 3 Jan 2027, 9 AM and 9 PM IST |
 | `HACKATHON_REVEAL_AT` | optional | Show statements earlier than the start |
+| `HACKATHON_PASS_IDS` | testing only | Passes that may enter, e.g. `hackathon,tech`. Default: `hackathon` only |
 
 Never put real values in this repo.
 
@@ -46,8 +47,13 @@ Tabs:
 Sign in with an admin email (`ADMIN_EMAILS`): the page shows counts and:
 
 - **UPDATE SHEET NOW**: writes every Hackathon Pass team to the sheet.
-- **UNLOCK SUBMIT**: opens the form and the statements now, for testing.
-- **LOCK SUBMIT**: closes the form now.
-- **BACK TO TIMER**: follows the clock again (3 Jan, 9:00 AM to 9:00 PM). **Press this before the event.**
+- which passes may enter, and when the form is open.
 
-The final 9 PM sheet update only runs on the timer, so tests never use it up.
+## Testing before the event
+
+Add in Railway, then **delete both before the event**:
+
+- `HACKATHON_OPEN_AT=2026-12-18T00:00:00+05:30`: the form and statements open now (it still closes 3 Jan, 9 PM)
+- `HACKATHON_PASS_IDS=hackathon,tech`: Tech Pass teams may submit too
+
+The final sheet update belongs to the close time, so a test never uses it up.

@@ -21,8 +21,8 @@ async function myTeamIds(user) {
     `select t.id
        from team_people tp join teams t on t.id = tp.team_id
       where tp.status = 'accepted' and (tp.email = $1 or tp.user_id = $2::uuid)
-        and exists (select 1 from orders o where o.team_id = t.id and o.pass_id = $3 and o.status = 'paid')
-      order by (tp.role = 'captain') desc, t.created_at`, [user.email, user.id, config.passId()]);
+        and exists (select 1 from orders o where o.team_id = t.id and o.pass_id = any($3::text[]) and o.status = 'paid')
+      order by (tp.role = 'captain') desc, t.created_at`, [user.email, user.id, config.passIds()]);
   return rows.map(r => r.id);
 }
 
@@ -30,8 +30,8 @@ async function myTeamIds(user) {
 async function allTeamIds() {
   const { rows } = await db.query(
     `select t.id from teams t
-      where exists (select 1 from orders o where o.team_id = t.id and o.pass_id = $1 and o.status = 'paid')
-      order by t.created_at`, [config.passId()]);
+      where exists (select 1 from orders o where o.team_id = t.id and o.pass_id = any($1::text[]) and o.status = 'paid')
+      order by t.created_at`, [config.passIds()]);
   return rows.map(r => r.id);
 }
 
@@ -145,18 +145,15 @@ async function save(user, body) {
   const mine = await myTeamIds(user);
   if (!mine.includes(teamId)) throw new HttpError(403, 'this team has no Hackathon Pass, or you are not in it');
 
-  const st = (await round.current()).status;
+  const st = round.timerStatus();
   if (st === 'before') throw new HttpError(409, 'submissions open at 9:00 AM on 3 January');
   if (st === 'closed') throw new HttpError(409, 'submissions are closed right now');
 
   const f = checkForm(body, await round.statements());
   const { open, close } = round.times();
 
-  // The check runs again inside the database (organiser switch, then the clock),
-  // so nothing can slip in after the close or after a LOCK.
-  const OPEN_NOW = `(case coalesce((select value from hackathon_state where key = 'submit_mode'), 'auto')
-                       when 'open' then true when 'locked' then false
-                       else now() >= $9::timestamptz and now() < $10::timestamptz end)`;
+  // The time check runs again inside the database, so nothing can slip in after the close.
+  const OPEN_NOW = `(now() >= $9::timestamptz and now() < $10::timestamptz)`;
   const { rows } = await db.query(
     `insert into hackathon_submissions as h
        (team_id, statement_id, statement_title, project_title, live_url, repo_url, ppt_url, submitted_by)
@@ -229,7 +226,7 @@ async function syncTeams(ids) {
   if (!sheet.configured()) throw new Error('sheet not configured (SHEET_WEBHOOK_URL, SHEET_SECRET)');
   const startedAt = new Date((await db.query('select now() as n')).rows[0].n);
   const teams = await loadTeams(ids);
-  const closed = (await round.current()).status === 'closed';
+  const closed = round.timerStatus() === 'closed';
   const rows = ids.filter(id => teams[id]).map(id => sheetRow(teams[id], closed));
   for (let i = 0; i < rows.length; i += 50) await sheet.upsert(rows.slice(i, i + 50));
   await db.query(
@@ -259,13 +256,13 @@ async function summary() {
   return {
     teams_with_pass: await n(
       `select count(*)::int as n from teams t where exists
-         (select 1 from orders o where o.team_id = t.id and o.pass_id = $1 and o.status = 'paid')`, [config.passId()]),
+         (select 1 from orders o where o.team_id = t.id and o.pass_id = any($1::text[]) and o.status = 'paid')`, [config.passIds()]),
     submitted: await n('select count(*)::int as n from hackathon_submissions'),
     waiting_for_sheet: await n(
       'select count(*)::int as n from hackathon_submissions where sheet_synced_at is null or sheet_synced_at < updated_at'),
     sheet_configured: sheet.configured(),
     final_sheet_update: await db.getState('final_sync_at'),
-    submit_mode: await round.mode(),
+    passes_allowed: config.passIds(),
     last_sheet_error: await db.getState('last_sheet_error')
   };
 }

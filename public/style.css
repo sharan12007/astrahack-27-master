@@ -138,8 +138,6 @@ h2{font:clamp(17px,3.4vw,26px)/1.5 var(--px);margin:0 0 14px}
 .stamp{display:inline-block;font:9px var(--px);letter-spacing:.12em;padding:8px 10px;border:3px solid var(--red);color:var(--red);transform:rotate(-3deg);margin:0 0 18px}
 .stamp.ok{border-color:var(--mint);color:var(--mint)}
 
-.sw-h{font:10px var(--px);letter-spacing:.12em;color:var(--mint);margin:30px 0 12px}
-.btn:disabled:not(#saveBtn):not(#syncBtn){animation:none;cursor:default;opacity:.55}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:0 0 20px}
 .stats div{background:#060c0e;border:3px solid var(--line);padding:14px}
 .stats b{display:block;font:22px var(--px);color:var(--mint);margin:0 0 8px}

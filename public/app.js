@@ -70,7 +70,7 @@
 
   /* ---------------- round + countdown ---------------- */
   function roundKey(r) {
-    return [r.status, r.mode, r.statements_shown, r.open_at, r.close_at,
+    return [r.status, r.statements_shown, r.open_at, r.close_at,
       r.statements.map(function (x) { return x.id + '|' + x.title + '|' + x.description; }).join('~')].join('#');
   }
 
@@ -110,21 +110,10 @@
     var r = S.round;
     if (!r) return;
     var now = Date.now() + S.offset;
-    var manual = r.mode && r.mode !== 'auto';
-    var st = manual ? r.status : localStatus(now);
+    var st = localStatus(now);
     var open = new Date(r.open_at).getTime(), close = new Date(r.close_at).getTime();
     var revealAt = new Date(r.reveal_at).getTime();
     var clock = document.querySelector('.clock');
-    if (manual) {
-      // An organiser switched submissions by hand (testing): no countdown.
-      ['dD', 'dH', 'dM', 'dS'].forEach(function (id) { $(id).textContent = '--'; });
-      clock.classList.toggle('closed', st === 'closed');
-      $('clkLabel').textContent = st === 'open' ? 'UNLOCKED BY ORGANISER · TEST MODE' : 'SUBMISSIONS LOCKED BY ORGANISER';
-      $('clkTag').textContent = st === 'open' ? 'STATUS · MANUAL OPEN' : 'STATUS · MANUAL LOCK';
-      $('railFill').style.width = st === 'open' ? '50%' : '100%';
-      $('railShip').style.left = st === 'open' ? '50%' : '100%';
-      return;
-    }
     if (st !== S.status || (!r.statements_shown && now >= revealAt)) {
       // The round moved on: ask the server again (it decides what to show).
       S.status = st;
@@ -333,11 +322,10 @@
       tag.textContent = 'UPLINK OPEN · ' + fmtTime(S.round.close_at) + ' FREEZE';
       html += form(t);
     } else {
-      var byHand = S.round.mode === 'locked';
-      tag.textContent = byHand ? 'LOCKED' : 'FROZEN';
-      html += '<span class="stamp">' + (byHand ? 'LOCKED BY ORGANISER' : 'FROZEN · ' + esc(fmtTime(S.round.close_at))) + '</span>' +
+      tag.textContent = 'FROZEN';
+      html += '<span class="stamp">FROZEN · ' + esc(fmtTime(S.round.close_at)) + '</span>' +
         (t.submission ? summary(t.submission) + '<p class="msg ok">This is your final submission. Results come from the organisers.</p>'
-                      : '<p class="msg bad">' + (byHand ? 'Submissions are locked right now.' : 'Your team did not submit before ' + esc(fmtTime(S.round.close_at)) + '.') + '</p>');
+                      : '<p class="msg bad">Your team did not submit before ' + esc(fmtTime(S.round.close_at)) + '.</p>');
     }
     box.innerHTML = html;
 
@@ -395,27 +383,8 @@
         (s.final_sheet_update ? 'Final sheet update done: ' + esc(fmtFull(s.final_sheet_update)) : 'The final sheet update runs by itself after the freeze.') + '</p>' +
         '<div class="actions" style="margin-top:18px"><button class="btn" id="syncBtn" type="button">▶ UPDATE SHEET NOW</button>' +
         '<span class="note" style="margin:0">Writes every Hackathon Pass team to the sheet.</span></div>' +
-        '<h3 class="sw-h">SUBMISSIONS SWITCH</h3>' +
-        '<p class="msg ' + (s.submit_mode === 'auto' ? 'ok' : 'wait') + '">NOW: ' +
-        ({ auto: 'TIMER (3 JAN, 9:00 AM TO 9:00 PM)', open: 'UNLOCKED BY HAND (TEST)', locked: 'LOCKED BY HAND' })[s.submit_mode] + '</p>' +
-        '<div class="actions" style="margin-top:14px">' +
-        '<button class="btn" type="button" data-mode="open"' + (s.submit_mode === 'open' ? ' disabled' : '') + '>UNLOCK SUBMIT</button>' +
-        '<button class="btn ghost" type="button" data-mode="locked"' + (s.submit_mode === 'locked' ? ' disabled' : '') + '>LOCK SUBMIT</button>' +
-        '<button class="btn ghost" type="button" data-mode="auto"' + (s.submit_mode === 'auto' ? ' disabled' : '') + '>BACK TO TIMER</button></div>' +
-        '<p class="note" style="margin:12px 0 0">UNLOCK opens the form and the statements now, for testing. Before the event, press BACK TO TIMER.</p>';
-      Array.prototype.forEach.call(box.querySelectorAll('[data-mode]'), function (b) {
-        b.onclick = function () {
-          var m = b.getAttribute('data-mode');
-          b.disabled = true;
-          api('/api/admin/mode', { method: 'POST', auth: true, body: { mode: m } }).then(function () {
-            toast(m === 'open' ? 'SUBMISSIONS UNLOCKED' : m === 'locked' ? 'SUBMISSIONS LOCKED' : 'BACK TO THE TIMER');
-            return loadRound();
-          }).then(function () { renderAdmin(); }, function (err) {
-            toast(err.message.toUpperCase());
-            b.disabled = false;
-          });
-        };
-      });
+        '<p class="note" style="margin:14px 0 0">PASSES ALLOWED: ' + esc((s.passes_allowed || []).join(', ').toUpperCase()) +
+        ' · FORM OPEN ' + esc(fmtFull(S.round.open_at)) + ' TO ' + esc(fmtFull(S.round.close_at)) + '</p>';
       $('syncBtn').onclick = function () {
         var b = $('syncBtn');
         b.disabled = true; b.textContent = 'UPDATING…';

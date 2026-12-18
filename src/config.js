@@ -52,5 +52,8 @@ module.exports = {
   // When problem statements become visible. Default: when the round opens.
   revealAt: () => time('HACKATHON_REVEAL_AT', null),
 
-  passId: () => read('HACKATHON_PASS_ID') || 'hackathon'
+  // Which paid passes may enter. Default: only the Hackathon Pass.
+  // For testing you can allow more, e.g. HACKATHON_PASS_IDS=hackathon,tech
+  passIds: () => (read('HACKATHON_PASS_IDS') || read('HACKATHON_PASS_ID') || 'hackathon')
+    .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
 };
