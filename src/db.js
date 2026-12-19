@@ -20,7 +20,7 @@ function getPool() {
   if (!pool) {
     pool = new Pool({
       connectionString: config.databaseUrl(),
-      max: 5,
+      max: Math.min(50, Math.max(2, Number(process.env.DB_POOL_MAX) || 20)),
       connectionTimeoutMillis: 10000,
       ssl: config.databaseSsl() ? { rejectUnauthorized: false } : undefined
     });

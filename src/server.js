@@ -19,6 +19,7 @@ if (sheet.configured()) {
   sheet.ping().then(() => console.log('[startup] Google Sheet: connected'),
     err => console.error('[startup] Google Sheet:', err.message));
 }
+if (require('./auth').stressOn()) console.warn('[startup] STRESS TEST LOGIN IS ON (STRESS_TEST_SECRET is set). Test environment only, never the live site.');
 jobs.start();
 
 app.listen(config.port(), () => console.log(`[startup] hackathon site on http://localhost:${config.port()}`));

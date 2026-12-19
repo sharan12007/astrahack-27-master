@@ -40,7 +40,9 @@ async function loadTeams(ids) {
   if (!ids.length) return {};
   const teams = (await db.query('select id, name from teams where id = any($1)', [ids])).rows;
   const people = (await db.query(
-    `select tp.team_id, tp.email, tp.role, p.full_name, p.phone, p.college
+    `select tp.team_id, tp.email, tp.role,
+            coalesce(tp.full_name, p.full_name) as full_name, coalesce(tp.phone, p.phone) as phone,
+            coalesce(tp.college, p.college) as college
        from team_people tp left join participants p on p.user_id = tp.user_id
       where tp.team_id = any($1) and tp.status = 'accepted'
       order by tp.team_id, (tp.role = 'captain') desc, tp.invited_at`, [ids])).rows;
